@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#110f0d" />
+    <meta
+      name="description"
+      content="Enter the Ashen Kingdoms, a cinematic African fantasy combat game."
+    />
+    <title>Ashen Kingdoms</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="./game.js"></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <div id="scene" class="scene" aria-label="Two fantasy warriors in an ancient arena"></div>
+
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="topline" aria-label="Game title">
+        <span class="crest" aria-hidden="true">✦</span>
+        <span>ASHEN KINGDOMS</span>
+        <span class="chapter">THE FIRST TRIAL</span>
+      </header>
+
+      <section class="encounter-labels" aria-label="Warriors">
+        <span class="warrior-label player-label">THE WAYFARER</span>
+        <span class="warrior-label enemy-label">THE IRON WARDEN</span>
+      </section>
+
+      <section id="start-screen" class="start-screen" aria-labelledby="game-title">
+        <div class="intro">
+          <p class="eyebrow">A TALE FROM THE ASHEN KINGDOMS</p>
+          <h1 id="game-title">A trial<br /><span>of bronze</span></h1>
+          <p class="intro-copy">
+            Beyond the red stone gates, an ancient guardian awaits.
+          </p>
+          <button id="start-button" class="start-button" type="button">
+            <span>ENTER THE ARENA</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="small-note">A cinematic combat encounter</p>
+        </div>
+      </section>
+
+      <footer class="bottomline">
+        <span>THE RED DUST ARENA</span>
+        <span class="bottom-rule" aria-hidden="true"></span>
+        <span>01 — 01</span>
+      </footer>
+    </main>
+    <script>
+      document.querySelector("#start-button").addEventListener("click", () => {
+        document.querySelector(".game-shell").classList.add("started");
+      });
+    </script>
+  </body>
+</html>
