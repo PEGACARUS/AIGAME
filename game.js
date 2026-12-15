@@ -1,12 +1,19 @@
 import * as THREE from "three";
 
 const mount = document.querySelector("#scene");
+const shell = document.querySelector(".game-shell");
 const startButton = document.querySelector("#start-button");
 const attackButton = document.querySelector("#attack-button");
 const attackLabel = document.querySelector("#attack-label");
+const blockButton = document.querySelector("#block-button");
+const dodgeButton = document.querySelector("#dodge-button");
 const combatHud = document.querySelector("#combat-hud");
 const combatControls = document.querySelector("#combat-controls");
 const combatStatus = document.querySelector("#combat-status");
+const resultScreen = document.querySelector("#result-screen");
+const resultTitle = document.querySelector("#result-title");
+const resultCopy = document.querySelector("#result-copy");
+const restartButton = document.querySelector("#restart-button");
 const playerHealthValue = document.querySelector("#player-health-value");
 const enemyHealthValue = document.querySelector("#enemy-health-value");
 const playerHealthTrack = document.querySelector("#player-health-track");
@@ -278,12 +285,20 @@ const ENEMY_DAMAGE = 14;
 const PLAYER_ATTACK_COOLDOWN = 1.1;
 const PUNCH_DURATION = 0.56;
 const PUNCH_HIT_TIME = 0.23;
+const BLOCK_DAMAGE_MULTIPLIER = 0.25;
+const DODGE_DURATION = 0.65;
+const DODGE_INVULNERABILITY = 1.05;
+const DODGE_COOLDOWN = 2.35;
 
 let playerHealth = PLAYER_MAX_HEALTH;
 let enemyHealth = ENEMY_MAX_HEALTH;
 let combatStarted = false;
 let combatOver = false;
+let playerBlocking = false;
 let nextPlayerAttack = 0;
+let dodgeUntil = 0;
+let dodgeCooldownUntil = 0;
+let dodgeStartedAt = null;
 let playerPunchAt = null;
 let playerImpactResolved = false;
 let playerHitAt = null;
@@ -311,12 +326,21 @@ function updateHealthBars() {
   enemyHealthTrack.setAttribute("aria-valuenow", String(enemyHealth));
 }
 
-function finishCombat(message) {
+function finishCombat(outcome, message) {
   combatOver = true;
   enemyPhase = "finished";
   attackButton.disabled = true;
+  blockButton.disabled = true;
+  dodgeButton.disabled = true;
+  playerBlocking = false;
+  blockButton.classList.remove("active");
+  blockButton.setAttribute("aria-pressed", "false");
   attackLabel.textContent = "ENCOUNTER ENDED";
   setCombatStatus(message);
+  resultTitle.textContent = outcome;
+  resultCopy.textContent = message;
+  resultScreen.setAttribute("aria-hidden", "false");
+  shell.classList.add("ended");
 }
 
 function damageEnemy() {
@@ -326,20 +350,30 @@ function damageEnemy() {
   cameraShakeAt = enemyHitAt;
   updateHealthBars();
   if (enemyHealth === 0) {
-    finishCombat("The Iron Warden is defeated.");
+    finishCombat("Victory", "The Iron Warden is defeated.");
   } else {
     setCombatStatus("Your gauntlet strikes true.");
   }
 }
 
-function damagePlayer() {
+function damagePlayer(now) {
   if (combatOver || playerHealth === 0) return;
-  playerHealth = Math.max(0, playerHealth - ENEMY_DAMAGE);
-  playerHitAt = performance.now() / 1000;
-  cameraShakeAt = playerHitAt;
+  if (now <= dodgeUntil) {
+    setCombatStatus("You evade the Warden's strike.");
+    return;
+  }
+
+  const damage = playerBlocking
+    ? Math.ceil(ENEMY_DAMAGE * BLOCK_DAMAGE_MULTIPLIER)
+    : ENEMY_DAMAGE;
+  playerHealth = Math.max(0, playerHealth - damage);
+  playerHitAt = now;
+  cameraShakeAt = now;
   updateHealthBars();
   if (playerHealth === 0) {
-    finishCombat("The Wayfarer has fallen.");
+    finishCombat("Defeat", "The Wayfarer has fallen.");
+  } else if (playerBlocking) {
+    setCombatStatus(`Blocked! You take only ${damage} damage.`);
   } else {
     setCombatStatus("The Warden's strike lands.");
   }
@@ -351,15 +385,17 @@ function startCombat() {
   combatHud.setAttribute("aria-hidden", "false");
   combatControls.setAttribute("aria-hidden", "false");
   attackButton.disabled = false;
+  blockButton.disabled = false;
+  dodgeButton.disabled = false;
   enemyPhase = "waiting";
   enemyPhaseTime = 2.5;
   setCombatStatus("The Warden watches you.");
 }
 
 function attack() {
-  if (!combatStarted || combatOver) return;
+  if (!combatStarted || combatOver || playerBlocking) return;
   const now = performance.now() / 1000;
-  if (now < nextPlayerAttack) return;
+  if (now < nextPlayerAttack || now < dodgeUntil) return;
   nextPlayerAttack = now + PLAYER_ATTACK_COOLDOWN;
   playerPunchAt = now;
   playerImpactResolved = false;
@@ -368,8 +404,76 @@ function attack() {
   setCombatStatus("The Wayfarer strikes.");
 }
 
+function startBlocking(event) {
+  if (!combatStarted || combatOver || playerBlocking) return;
+  event.preventDefault();
+  playerBlocking = true;
+  blockButton.classList.add("active");
+  blockButton.setAttribute("aria-pressed", "true");
+  attackButton.disabled = true;
+  setCombatStatus("You brace behind your gauntlets.");
+  if (event.pointerId !== undefined) blockButton.setPointerCapture(event.pointerId);
+}
+
+function stopBlocking() {
+  if (!playerBlocking) return;
+  playerBlocking = false;
+  blockButton.classList.remove("active");
+  blockButton.setAttribute("aria-pressed", "false");
+  if (!combatOver && combatStarted) setCombatStatus("Guard lowered.");
+}
+
+function dodge() {
+  if (!combatStarted || combatOver) return;
+  const now = performance.now() / 1000;
+  if (now < dodgeCooldownUntil) return;
+  dodgeStartedAt = now;
+  dodgeUntil = now + DODGE_INVULNERABILITY;
+  dodgeCooldownUntil = now + DODGE_COOLDOWN;
+  setCombatStatus("You slip aside.");
+}
+
+function restartCombat() {
+  playerHealth = PLAYER_MAX_HEALTH;
+  enemyHealth = ENEMY_MAX_HEALTH;
+  combatOver = false;
+  playerBlocking = false;
+  nextPlayerAttack = 0;
+  dodgeUntil = 0;
+  dodgeCooldownUntil = 0;
+  dodgeStartedAt = null;
+  playerPunchAt = null;
+  playerImpactResolved = false;
+  playerHitAt = null;
+  enemyHitAt = null;
+  enemyPhase = "waiting";
+  enemyPhaseTime = 2.5;
+  enemyPunchAt = null;
+  enemyImpactResolved = false;
+  cameraShakeAt = null;
+  attackLabel.textContent = "ATTACK";
+  attackButton.disabled = false;
+  blockButton.disabled = false;
+  blockButton.classList.remove("active");
+  blockButton.setAttribute("aria-pressed", "false");
+  dodgeButton.disabled = false;
+  dodgeButton.classList.remove("cooldown");
+  dodgeButton.textContent = "DODGE";
+  resultScreen.setAttribute("aria-hidden", "true");
+  shell.classList.remove("ended");
+  updateHealthBars();
+  setCombatStatus("The Warden watches you.");
+}
+
 startButton.addEventListener("click", startCombat);
 attackButton.addEventListener("click", attack);
+blockButton.addEventListener("pointerdown", startBlocking);
+blockButton.addEventListener("pointerup", stopBlocking);
+blockButton.addEventListener("pointercancel", stopBlocking);
+blockButton.addEventListener("lostpointercapture", stopBlocking);
+dodgeButton.addEventListener("click", dodge);
+restartButton.addEventListener("click", restartCombat);
+window.addEventListener("blur", stopBlocking);
 
 function resize() {
   const width = mount.clientWidth;
@@ -413,7 +517,7 @@ function updateEnemy(delta, now) {
     enemyArm.rotation.x = -1.05 * pulse(now, enemyPunchAt, PUNCH_DURATION);
     if (!enemyImpactResolved && now - enemyPunchAt >= PUNCH_HIT_TIME) {
       enemyImpactResolved = true;
-      damagePlayer();
+      damagePlayer(now);
     }
     if (now - enemyPunchAt >= PUNCH_DURATION) {
       enemyPhase = "recovering";
@@ -429,7 +533,9 @@ function updateEnemy(delta, now) {
 }
 
 function updateCombat(delta, now) {
+  player.arms[0].rotation.x = 0;
   player.arms[1].rotation.x = 0;
+  enemy.arms[0].rotation.x = 0;
   enemy.arms[1].rotation.x = 0;
   player.group.position.copy(player.homePosition);
   player.group.rotation.copy(player.homeRotation);
@@ -438,12 +544,23 @@ function updateCombat(delta, now) {
 
   if (!combatStarted || combatOver) return;
 
+  if (playerBlocking) {
+    player.arms[0].rotation.x = -0.55;
+    player.arms[1].rotation.x = -0.55;
+  }
+
+  const dodging = now < dodgeUntil;
+  if (dodging) {
+    player.group.position.x -= 0.42 * pulse(now, dodgeStartedAt, DODGE_DURATION);
+    player.group.rotation.z += 0.13 * pulse(now, dodgeStartedAt, DODGE_DURATION);
+  }
+
   if (playerPunchAt !== null) {
     player.arms[1].rotation.x = -1.15 * pulse(now, playerPunchAt, PUNCH_DURATION);
     player.group.position.x += 0.08 * pulse(now, playerPunchAt, PUNCH_DURATION);
     if (!playerImpactResolved && now - playerPunchAt >= PUNCH_HIT_TIME) {
       playerImpactResolved = true;
-      damageEnemy();
+      if (!playerBlocking && !dodging) damageEnemy();
     }
     if (now - playerPunchAt >= PUNCH_DURATION) {
       playerPunchAt = null;
@@ -464,8 +581,19 @@ function updateCombat(delta, now) {
   if (!combatOver) updateEnemy(delta, now);
 
   if (!combatOver && now >= nextPlayerAttack) {
-    attackButton.disabled = false;
+    attackButton.disabled = playerBlocking || dodging;
     attackLabel.textContent = "ATTACK";
+  }
+
+  if (!combatOver) {
+    dodgeButton.disabled = now < dodgeCooldownUntil;
+    dodgeButton.classList.toggle("cooldown", dodgeButton.disabled);
+    dodgeButton.textContent = dodgeButton.disabled
+      ? `DODGE ${Math.ceil(dodgeCooldownUntil - now)}`
+      : "DODGE";
+    if (now >= dodgeUntil && !playerBlocking && now >= nextPlayerAttack) {
+      attackButton.disabled = false;
+    }
   }
 
   if (cameraShakeAt !== null) {

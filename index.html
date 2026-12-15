@@ -78,6 +78,20 @@
         <p id="combat-status" class="combat-status" role="status" aria-live="polite">
           The Warden watches you.
         </p>
+        <div class="action-row">
+          <button
+            id="block-button"
+            class="action-button block-button"
+            type="button"
+            aria-pressed="false"
+            disabled
+          >
+            BLOCK
+          </button>
+          <button id="dodge-button" class="action-button dodge-button" type="button" disabled>
+            DODGE
+          </button>
+        </div>
         <button id="attack-button" class="attack-button" type="button" disabled>
           <span id="attack-label">ATTACK</span>
           <span class="attack-hint">GAUNTLET STRIKE</span>
@@ -96,6 +110,18 @@
             <span class="button-arrow" aria-hidden="true">↗</span>
           </button>
           <p class="small-note">A cinematic combat encounter</p>
+        </div>
+      </section>
+
+      <section id="result-screen" class="result-screen" aria-labelledby="result-title" aria-hidden="true">
+        <div class="result-card">
+          <p class="eyebrow">THE FIRST TRIAL</p>
+          <h2 id="result-title">Victory</h2>
+          <p id="result-copy" class="intro-copy">The Iron Warden is defeated.</p>
+          <button id="restart-button" class="start-button" type="button">
+            <span>FIGHT AGAIN</span>
+            <span class="button-arrow" aria-hidden="true">↻</span>
+          </button>
         </div>
       </section>
 
