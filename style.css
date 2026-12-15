@@ -113,6 +113,136 @@ button {
   pointer-events: none;
 }
 
+.combat-hud {
+  position: absolute;
+  top: max(59px, calc(env(safe-area-inset-top) + 48px));
+  right: max(20px, env(safe-area-inset-right));
+  left: max(20px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.health-card {
+  min-width: 0;
+  padding: 9px 10px 10px;
+  border: 1px solid rgb(231 195 132 / 26%);
+  background: rgb(18 14 12 / 70%);
+  box-shadow: 0 5px 20px rgb(0 0 0 / 15%);
+}
+
+.health-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: #f0dfc5;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+}
+
+.health-heading span:last-child {
+  color: #e8c77d;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-track {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 9%);
+  background: rgb(0 0 0 / 55%);
+}
+
+.health-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transition: width 230ms ease, background-color 230ms ease;
+}
+
+.player-health-fill {
+  background: linear-gradient(90deg, #568b70, #b1bb75);
+}
+
+.enemy-health-fill {
+  background: linear-gradient(90deg, #a95537, #d29a53);
+}
+
+.health-fill.low-health {
+  background: linear-gradient(90deg, #922f26, #d0613b);
+}
+
+.combat-controls {
+  position: absolute;
+  right: 0;
+  bottom: max(49px, calc(env(safe-area-inset-bottom) + 34px));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.combat-status {
+  min-height: 16px;
+  margin: 0;
+  color: #f1dfbf;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-shadow: 0 2px 8px #100c0a;
+}
+
+.attack-button {
+  display: flex;
+  width: min(230px, 68vw);
+  min-height: 62px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid #e0bd79;
+  border-radius: 2px;
+  background: linear-gradient(115deg, #a76b3d, #70442c);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 35%);
+  color: #fff4e2;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.attack-button:active:not(:disabled) {
+  background: #885533;
+  transform: translateY(1px);
+}
+
+.attack-button:disabled {
+  border-color: rgb(213 173 106 / 50%);
+  background: linear-gradient(115deg, #684a37, #49352a);
+  color: rgb(255 244 226 / 72%);
+  cursor: default;
+}
+
+.attack-hint {
+  color: rgb(255 244 226 / 68%);
+  font-size: 7px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+
 .warrior-label {
   padding: 8px 10px;
   border: 1px solid rgb(231 195 132 / 32%);
@@ -232,7 +362,14 @@ h1 span {
 }
 
 .game-shell.started .encounter-labels {
-  top: max(90px, 12vh);
+  display: none;
+}
+
+.game-shell.started .combat-hud,
+.game-shell.started .combat-controls {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 @keyframes rise-in {
@@ -271,6 +408,19 @@ h1 span {
 
   .small-note {
     margin-top: 9px;
+  }
+
+  .combat-hud {
+    top: 52px;
+  }
+
+  .combat-controls {
+    bottom: 31px;
+    gap: 4px;
+  }
+
+  .attack-button {
+    min-height: 50px;
   }
 }
 

@@ -1,6 +1,18 @@
 import * as THREE from "three";
 
 const mount = document.querySelector("#scene");
+const startButton = document.querySelector("#start-button");
+const attackButton = document.querySelector("#attack-button");
+const attackLabel = document.querySelector("#attack-label");
+const combatHud = document.querySelector("#combat-hud");
+const combatControls = document.querySelector("#combat-controls");
+const combatStatus = document.querySelector("#combat-status");
+const playerHealthValue = document.querySelector("#player-health-value");
+const enemyHealthValue = document.querySelector("#enemy-health-value");
+const playerHealthTrack = document.querySelector("#player-health-track");
+const enemyHealthTrack = document.querySelector("#enemy-health-track");
+const playerHealthFill = document.querySelector("#player-health-fill");
+const enemyHealthFill = document.querySelector("#enemy-health-fill");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#211512");
@@ -183,6 +195,7 @@ function createWarrior({ enemy = false, x, z, rotation }) {
   group.position.set(x, 0, z);
   group.rotation.y = rotation;
   scene.add(group);
+  const arms = [];
 
   const skin = enemy ? materials.enemySkin : materials.playerSkin;
   const cloth = enemy ? materials.enemyCloth : materials.playerCloth;
@@ -213,6 +226,7 @@ function createWarrior({ enemy = false, x, z, rotation }) {
     arm.position.set(side * 0.53, 1.47, 0.02);
     arm.rotation.z = side * -0.16;
     group.add(arm);
+    arms.push(arm);
     addCylinder(arm, skin, [0, -0.26, 0], 0.13, 0.16, 0.48, 9);
     addSphere(arm, skin, [0, -0.51, 0.04], [0.15, 0.14, 0.15]);
     addBox(arm, armor, [0, -0.31, 0.12], [0.25, 0.23, 0.1], [0, 0, 0.12]);
@@ -245,14 +259,119 @@ function createWarrior({ enemy = false, x, z, rotation }) {
     }
   }
 
-  return group;
+  return {
+    group,
+    arms,
+    homePosition: group.position.clone(),
+    homeRotation: group.rotation.clone(),
+  };
 }
 
 addArena();
-createWarrior({ x: -0.92, z: 1.35, rotation: 0.68 });
-createWarrior({ enemy: true, x: 0.72, z: -0.32, rotation: -0.42 });
+const player = createWarrior({ x: -0.92, z: 1.35, rotation: 0.68 });
+const enemy = createWarrior({ enemy: true, x: 0.72, z: -0.32, rotation: -0.42 });
 
-function render() {
+const PLAYER_MAX_HEALTH = 100;
+const ENEMY_MAX_HEALTH = 100;
+const PLAYER_DAMAGE = 18;
+const ENEMY_DAMAGE = 14;
+const PLAYER_ATTACK_COOLDOWN = 1.1;
+const PUNCH_DURATION = 0.56;
+const PUNCH_HIT_TIME = 0.23;
+
+let playerHealth = PLAYER_MAX_HEALTH;
+let enemyHealth = ENEMY_MAX_HEALTH;
+let combatStarted = false;
+let combatOver = false;
+let nextPlayerAttack = 0;
+let playerPunchAt = null;
+let playerImpactResolved = false;
+let playerHitAt = null;
+let enemyHitAt = null;
+let enemyPhase = "waiting";
+let enemyPhaseTime = 0;
+let enemyPunchAt = null;
+let enemyImpactResolved = false;
+let lastFrameTime = 0;
+let cameraShakeAt = null;
+const cameraHome = new THREE.Vector3();
+
+function setCombatStatus(message) {
+  combatStatus.textContent = message;
+}
+
+function updateHealthBars() {
+  playerHealthValue.textContent = String(playerHealth);
+  enemyHealthValue.textContent = String(enemyHealth);
+  playerHealthFill.style.width = `${playerHealth}%`;
+  enemyHealthFill.style.width = `${enemyHealth}%`;
+  playerHealthFill.classList.toggle("low-health", playerHealth <= 30);
+  enemyHealthFill.classList.toggle("low-health", enemyHealth <= 30);
+  playerHealthTrack.setAttribute("aria-valuenow", String(playerHealth));
+  enemyHealthTrack.setAttribute("aria-valuenow", String(enemyHealth));
+}
+
+function finishCombat(message) {
+  combatOver = true;
+  enemyPhase = "finished";
+  attackButton.disabled = true;
+  attackLabel.textContent = "ENCOUNTER ENDED";
+  setCombatStatus(message);
+}
+
+function damageEnemy() {
+  if (combatOver || enemyHealth === 0) return;
+  enemyHealth = Math.max(0, enemyHealth - PLAYER_DAMAGE);
+  enemyHitAt = performance.now() / 1000;
+  cameraShakeAt = enemyHitAt;
+  updateHealthBars();
+  if (enemyHealth === 0) {
+    finishCombat("The Iron Warden is defeated.");
+  } else {
+    setCombatStatus("Your gauntlet strikes true.");
+  }
+}
+
+function damagePlayer() {
+  if (combatOver || playerHealth === 0) return;
+  playerHealth = Math.max(0, playerHealth - ENEMY_DAMAGE);
+  playerHitAt = performance.now() / 1000;
+  cameraShakeAt = playerHitAt;
+  updateHealthBars();
+  if (playerHealth === 0) {
+    finishCombat("The Wayfarer has fallen.");
+  } else {
+    setCombatStatus("The Warden's strike lands.");
+  }
+}
+
+function startCombat() {
+  if (combatStarted) return;
+  combatStarted = true;
+  combatHud.setAttribute("aria-hidden", "false");
+  combatControls.setAttribute("aria-hidden", "false");
+  attackButton.disabled = false;
+  enemyPhase = "waiting";
+  enemyPhaseTime = 2.5;
+  setCombatStatus("The Warden watches you.");
+}
+
+function attack() {
+  if (!combatStarted || combatOver) return;
+  const now = performance.now() / 1000;
+  if (now < nextPlayerAttack) return;
+  nextPlayerAttack = now + PLAYER_ATTACK_COOLDOWN;
+  playerPunchAt = now;
+  playerImpactResolved = false;
+  attackButton.disabled = true;
+  attackLabel.textContent = "RECOVERING";
+  setCombatStatus("The Wayfarer strikes.");
+}
+
+startButton.addEventListener("click", startCombat);
+attackButton.addEventListener("click", attack);
+
+function resize() {
   const width = mount.clientWidth;
   const height = mount.clientHeight;
   if (!width || !height) return;
@@ -262,9 +381,112 @@ function render() {
   camera.position.y = width < height ? 3.0 : 2.85;
   camera.position.z = width < height ? 12.4 : 10.8;
   camera.lookAt(0, 1.65, -0.1);
-  renderer.render(scene, camera);
+  cameraHome.copy(camera.position);
 }
 
-const resizeObserver = new ResizeObserver(render);
+function pulse(now, startedAt, duration) {
+  if (startedAt === null) return 0;
+  const progress = (now - startedAt) / duration;
+  if (progress < 0 || progress > 1) return 0;
+  return Math.sin(progress * Math.PI);
+}
+
+function updateEnemy(delta, now) {
+  const enemyArm = enemy.arms[1];
+  if (enemyPhase === "waiting") {
+    enemyPhaseTime -= delta;
+    if (enemyPhaseTime <= 0) {
+      enemyPhase = "preparing";
+      enemyPhaseTime = 0.75;
+      setCombatStatus("The Warden prepares a strike.");
+    }
+  } else if (enemyPhase === "preparing") {
+    enemyArm.rotation.x = 0.4;
+    enemyPhaseTime -= delta;
+    if (enemyPhaseTime <= 0) {
+      enemyPhase = "attacking";
+      enemyPunchAt = now;
+      enemyImpactResolved = false;
+      setCombatStatus("The Warden attacks!");
+    }
+  } else if (enemyPhase === "attacking") {
+    enemyArm.rotation.x = -1.05 * pulse(now, enemyPunchAt, PUNCH_DURATION);
+    if (!enemyImpactResolved && now - enemyPunchAt >= PUNCH_HIT_TIME) {
+      enemyImpactResolved = true;
+      damagePlayer();
+    }
+    if (now - enemyPunchAt >= PUNCH_DURATION) {
+      enemyPhase = "recovering";
+      enemyPhaseTime = 0.8;
+    }
+  } else if (enemyPhase === "recovering") {
+    enemyPhaseTime -= delta;
+    if (enemyPhaseTime <= 0 && !combatOver) {
+      enemyPhase = "waiting";
+      enemyPhaseTime = 2.1;
+    }
+  }
+}
+
+function updateCombat(delta, now) {
+  player.arms[1].rotation.x = 0;
+  enemy.arms[1].rotation.x = 0;
+  player.group.position.copy(player.homePosition);
+  player.group.rotation.copy(player.homeRotation);
+  enemy.group.position.copy(enemy.homePosition);
+  enemy.group.rotation.copy(enemy.homeRotation);
+
+  if (!combatStarted || combatOver) return;
+
+  if (playerPunchAt !== null) {
+    player.arms[1].rotation.x = -1.15 * pulse(now, playerPunchAt, PUNCH_DURATION);
+    player.group.position.x += 0.08 * pulse(now, playerPunchAt, PUNCH_DURATION);
+    if (!playerImpactResolved && now - playerPunchAt >= PUNCH_HIT_TIME) {
+      playerImpactResolved = true;
+      damageEnemy();
+    }
+    if (now - playerPunchAt >= PUNCH_DURATION) {
+      playerPunchAt = null;
+    }
+  }
+
+  if (playerHitAt !== null) {
+    const hit = pulse(now, playerHitAt, 0.35);
+    player.group.rotation.z = player.homeRotation.z + hit * 0.1;
+  }
+
+  if (enemyHitAt !== null) {
+    const hit = pulse(now, enemyHitAt, 0.35);
+    enemy.group.position.x += hit * 0.12;
+    enemy.group.rotation.z = enemy.homeRotation.z + hit * 0.12;
+  }
+
+  if (!combatOver) updateEnemy(delta, now);
+
+  if (!combatOver && now >= nextPlayerAttack) {
+    attackButton.disabled = false;
+    attackLabel.textContent = "ATTACK";
+  }
+
+  if (cameraShakeAt !== null) {
+    const shake = pulse(now, cameraShakeAt, 0.24);
+    camera.position.x += Math.sin(now * 75) * shake * 0.055;
+    camera.position.y += Math.cos(now * 67) * shake * 0.035;
+  }
+}
+
+function animate(timestamp) {
+  const now = timestamp / 1000;
+  const delta = lastFrameTime === 0 ? 0 : Math.min(now - lastFrameTime, 0.05);
+  lastFrameTime = now;
+  camera.position.copy(cameraHome);
+  updateCombat(delta, now);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener("orientationchange", render);
+window.addEventListener("orientationchange", resize);
+resize();
+requestAnimationFrame(animate);
