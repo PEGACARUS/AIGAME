@@ -186,7 +186,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px);
@@ -222,6 +222,46 @@ button {
   font-weight: 700;
   letter-spacing: 0.2em;
   -webkit-tap-highlight-color: transparent;
+}
+
+.action-row {
+  display: grid;
+  width: min(230px, 68vw);
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.action-button {
+  min-width: 0;
+  min-height: 45px;
+  border: 1px solid rgb(224 189 121 / 80%);
+  border-radius: 2px;
+  background: rgb(37 28 23 / 92%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+  color: #f5e9d4;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.action-button:active:not(:disabled),
+.action-button.active {
+  background: #8b5a36;
+  color: #fff4e2;
+}
+
+.action-button:disabled {
+  border-color: rgb(213 173 106 / 35%);
+  color: rgb(245 233 212 / 42%);
+  cursor: default;
+}
+
+.dodge-button.cooldown {
+  border-color: rgb(213 173 106 / 35%);
+  color: rgb(245 233 212 / 55%);
 }
 
 .attack-button:active:not(:disabled) {
@@ -265,6 +305,48 @@ button {
   padding: 0 9% max(14vh, 105px);
   background: linear-gradient(90deg, rgb(17 13 11 / 65%), transparent 82%);
   transition: opacity 450ms ease, visibility 450ms ease;
+}
+
+.result-screen {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(12 9 8 / 76%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 350ms ease, visibility 350ms ease;
+  visibility: hidden;
+}
+
+.result-card {
+  width: min(360px, 100%);
+  padding: 32px 26px;
+  border: 1px solid rgb(231 195 132 / 42%);
+  background: linear-gradient(145deg, rgb(45 30 23 / 96%), rgb(23 17 14 / 97%));
+  box-shadow: 0 18px 55px rgb(0 0 0 / 45%);
+  text-align: center;
+}
+
+.result-card h2 {
+  margin: 14px 0 0;
+  color: #fff1db;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(36px, 10vw, 52px);
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.result-card .intro-copy {
+  margin: 13px auto 23px;
+}
+
+.result-card .start-button {
+  margin: 0 auto;
+  text-align: left;
 }
 
 .intro {
@@ -372,6 +454,17 @@ h1 span {
   transform: translateY(0);
 }
 
+.game-shell.ended .combat-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.game-shell.ended .result-screen {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -415,12 +508,16 @@ h1 span {
   }
 
   .combat-controls {
-    bottom: 31px;
-    gap: 4px;
+    bottom: 45px;
+    gap: 5px;
+  }
+
+  .action-button {
+    min-height: 38px;
   }
 
   .attack-button {
-    min-height: 50px;
+    min-height: 45px;
   }
 }
 
